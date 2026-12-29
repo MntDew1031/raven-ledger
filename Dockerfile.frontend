@@ -1,0 +1,39 @@
+FROM node:24-alpine AS base
+# Keep build and runtime stages above the current OpenSSL security floor,
+# even when the upstream image tag has not yet incorporated the APK update.
+RUN apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'zlib>=1.4-r0' \
+  'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
+
+FROM base AS dependencies
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+FROM base AS builder
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+FROM base AS runner
+
+LABEL org.opencontainers.image.title="Raven Ledger frontend" \
+  org.opencontainers.image.version="1.84.16" \
+  org.opencontainers.image.licenses="Apache-2.0"
+
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 --ingroup nodejs nextjs \
+  && npm uninstall --global npm
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/LICENSE /app/NOTICE ./
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]

@@ -1,0 +1,241 @@
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+.dashboard-tile {
+  min-width: 0;
+}
+.dashboard-width-2 {
+  grid-column: span 2;
+}
+.dashboard-width-3 {
+  grid-column: 1 / -1;
+}
+.dashboard-tile > .panel {
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.dashboard-forecast-stack {
+  display: grid;
+  gap: 12px;
+}
+.dashboard-forecast-stack > .panel {
+  margin: 0;
+}
+.dashboard-scenario-panel {
+  padding: 16px 20px;
+}
+.dashboard-scenario-panel .budget-scenario {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.dashboard-tile .hero-value {
+  font-size: clamp(2.1rem, 3.2vw, 4rem);
+  overflow-wrap: anywhere;
+}
+.dashboard-tile .cash-value {
+  overflow-wrap: anywhere;
+}
+.dashboard-editing .dashboard-tile {
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.dashboard-editing .dashboard-tile > .panel {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.dashboard-tile-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+}
+.dashboard-tile-toolbar > strong {
+  flex: 1;
+  font-size: 0.8rem;
+  min-width: 0;
+}
+.dashboard-tile-toolbar .icon-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.dashboard-drag-handle {
+  touch-action: none;
+  cursor: grab;
+}
+.dashboard-drag-handle:active {
+  cursor: grabbing;
+}
+.dashboard-dragging {
+  opacity: 0.55;
+}
+.dashboard-edit-controls {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px #0002;
+}
+.dashboard-edit-controls p {
+  margin: 4px 0 0;
+}
+.dashboard-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dashboard-widget-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.dashboard-widget-settings label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.dashboard-widget-settings select {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.dashboard-hidden-placeholder {
+  min-height: 110px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--muted);
+  padding: 20px;
+}
+.dashboard-basis {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.dashboard-empty-state {
+  grid-column: 1 / -1;
+  padding: 30px;
+  text-align: center;
+}
+.dashboard-activity-link {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+  border-radius: 10px;
+}
+.dashboard-activity-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.dashboard-activity-link:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.dashboard-tile .upcoming-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 7px;
+}
+
+.dashboard-tile .upcoming-item > div {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-tile .upcoming-item > strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.financial-pulse .cash-flow-context {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Masonry: each tile spans as many 8px rows as its measured height (set in
+   dashboard-sortable.tsx before paint), and `dense` lets a small widget fill a
+   hole left above a wide one. Do not gate this on :has([style*=…]): WebKit
+   does not re-match a style-attribute selector when a custom property is set
+   from script, so Safari kept 18px gaps between dozens of rows. */
+@media (min-width: 701px) {
+  .dashboard-packed {
+    grid-auto-rows: 8px;
+    grid-auto-flow: row dense;
+    row-gap: 0;
+  }
+
+  .dashboard-packed > .dashboard-tile {
+    grid-row-end: span var(--dashboard-rows, 1);
+  }
+
+  .dashboard-packed > .dashboard-tile > .panel {
+    height: auto;
+  }
+}
+@media (max-width: 1050px) {
+  .dashboard-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-width-3 {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 700px) {
+  .dashboard-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-width-2,
+  .dashboard-width-3 {
+    grid-column: 1;
+  }
+  .dashboard-edit-controls {
+    position: static;
+    padding: 14px;
+  }
+  .dashboard-edit-actions {
+    width: 100%;
+  }
+  .dashboard-tile-toolbar {
+    gap: 2px;
+  }
+  .dashboard-tile .hero-value {
+    font-size: clamp(2.5rem, 11vw, 4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tile,
+  .dashboard-tile * {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}

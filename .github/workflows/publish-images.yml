@@ -1,0 +1,133 @@
+name: Publish Container Images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*", "[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
+jobs:
+  versions:
+    name: Read image versions
+    runs-on: ubuntu-latest
+    outputs:
+      owner: ${{ steps.meta.outputs.owner }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      backend_version: ${{ steps.meta.outputs.backend_version }}
+      frontend_version: ${{ steps.meta.outputs.frontend_version }}
+      mcp_version: ${{ steps.meta.outputs.mcp_version }}
+      publish_latest: ${{ steps.meta.outputs.publish_latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          short_sha=$(git rev-parse --short=12 HEAD)
+          backend_version=$(python3 -c 'import re, pathlib; m = re.search(r"VERSION\s*=\s*\"([^\"]+)\"", pathlib.Path("backend/app/version.py").read_text()); print(m.group(1))')
+          frontend_version=$(python3 -c 'import json, pathlib; print(json.loads(pathlib.Path("package.json").read_text())["version"])')
+          mcp_version=$(python3 -c 'import re, pathlib; m = re.search(r"^version\s*=\s*\"([^\"]+)\"", pathlib.Path("mcp/pyproject.toml").read_text(), re.M); print(m.group(1))')
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            publish_latest="true"
+          else
+            publish_latest="false"
+          fi
+          {
+            echo "owner=${owner}"
+            echo "short_sha=${short_sha}"
+            echo "backend_version=${backend_version}"
+            echo "frontend_version=${frontend_version}"
+            echo "mcp_version=${mcp_version}"
+            echo "publish_latest=${publish_latest}"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    needs: [versions]
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            image: raven-ledger-backend
+            context: .
+            dockerfile: backend/Dockerfile
+            version: ${{ needs.versions.outputs.backend_version }}
+            title: Raven Ledger Backend
+            license: Apache-2.0
+          - name: frontend
+            image: raven-ledger-frontend
+            context: .
+            dockerfile: Dockerfile.frontend
+            version: ${{ needs.versions.outputs.frontend_version }}
+            title: Raven Ledger Frontend
+            license: Apache-2.0
+          - name: mcp
+            image: raven-ledger-mcp
+            context: ./mcp
+            dockerfile: mcp/Dockerfile
+            version: ${{ needs.versions.outputs.mcp_version }}
+            title: Raven Ledger MCP Server
+            license: MIT
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Assemble image tags
+        id: tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="ghcr.io/${{ needs.versions.outputs.owner }}/${{ matrix.image }}"
+          {
+            echo "tags<<EOF"
+            echo "${base}:${{ matrix.version }}"
+            echo "${base}:sha-${{ needs.versions.outputs.short_sha }}"
+            if [[ "${{ needs.versions.outputs.publish_latest }}" == "true" ]]; then
+              echo "${base}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push ${{ matrix.image }}
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ matrix.version }}
+            org.opencontainers.image.licenses=${{ matrix.license }}
+          cache-from: type=gha,scope=publish-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=publish-${{ matrix.name }}

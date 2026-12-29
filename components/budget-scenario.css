@@ -1,0 +1,9 @@
+.budget-scenario { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.budget-scenario > summary { cursor: pointer; font-weight: 650; padding: 10px 0; }
+.budget-scenario form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+.budget-scenario .field { flex: 1 1 180px; }
+.budget-scenario select, .budget-scenario button { min-height: 44px; }
+.budget-scenario-table { overflow-x: auto; }
+.budget-scenario table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.budget-scenario th, .budget-scenario td { text-align: right; white-space: nowrap; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+.budget-scenario th:first-child { text-align: left; }
